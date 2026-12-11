@@ -1,6 +1,7 @@
 // users.js
 
 const apiUrl = "/api/users";
+let usersById = {};
 
 document.addEventListener('DOMContentLoaded', () => {
     loadUsers();
@@ -11,7 +12,10 @@ function loadUsers() {
     tableBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">Đang tải dữ liệu...</td></tr>`;
 
     fetch(apiUrl)
-        .then(response => response.json())
+        .then(response => {
+            if (!response.ok) throw new Error('Failed to load users');
+            return response.json();
+        })
         .then(data => {
             renderUsers(data);
         })
@@ -23,21 +27,26 @@ function loadUsers() {
 
 function renderUsers(users) {
     const tableBody = document.getElementById('userTableBody');
-    
+    usersById = {};
+
     if (!users || users.length === 0) {
         tableBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">Chưa có người dùng nào.</td></tr>`;
         return;
     }
 
+    users.forEach(u => { usersById[u.id] = u; });
+
     tableBody.innerHTML = users.map(user => `
         <tr>
-            <td>${user.name}</td>
-            <td>${user.phoneNumber || ''}</td>
+            <td>${escapeHtml(user.name)}</td>
+            <td>${escapeHtml(user.phoneNumber || '')}</td>
             <td>
-                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #fb923c;" onclick="openEditModal('${user.id}', '${user.name}', '${user.phoneNumber || ''}')">
+                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #fb923c;"
+                    onclick="openEditModal('${escapeHtml(user.id)}')">
                     <i class="fa-solid fa-pen"></i>
                 </button>
-                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #ef4444;" onclick="deleteUser('${user.id}')">
+                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #ef4444;"
+                    onclick="deleteUser('${escapeHtml(user.id)}')">
                     <i class="fa-solid fa-trash"></i>
                 </button>
             </td>
@@ -53,11 +62,14 @@ function openModal() {
     document.getElementById('userModal').style.display = 'flex';
 }
 
-function openEditModal(id, name, phoneNumber) {
+function openEditModal(id) {
+    const user = usersById[id];
+    if (!user) return;
+
     document.getElementById('modalTitle').innerText = "Chỉnh Sửa Người Dùng";
-    document.getElementById('userId').value = id;
-    document.getElementById('userName').value = name;
-    document.getElementById('userPhone').value = phoneNumber || "";
+    document.getElementById('userId').value = user.id;
+    document.getElementById('userName').value = user.name || "";
+    document.getElementById('userPhone').value = user.phoneNumber || "";
     document.getElementById('userModal').style.display = 'flex';
 }
 
@@ -65,51 +77,50 @@ function closeModal() {
     document.getElementById('userModal').style.display = 'none';
 }
 
-function saveUser() {
+async function saveUser() {
     const id = document.getElementById('userId').value;
-    const name = document.getElementById('userName').value;
-    const phoneNumber = document.getElementById('userPhone').value;
+    const name = document.getElementById('userName').value.trim();
+    const phoneNumber = document.getElementById('userPhone').value.trim();
 
     if (!name) {
         alert('Vui lòng nhập tên!');
         return;
     }
 
-    const dto = { name, phoneNumber };
+    const dto = { name, phoneNumber: phoneNumber || null };
 
     const method = id ? 'PUT' : 'POST';
-    const url = id ? `${apiUrl}/${id}` : apiUrl;
+    const url = id ? `${apiUrl}/${encodeURIComponent(id)}` : apiUrl;
 
-    fetch(url, {
-        method: method,
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(dto)
-    })
-    .then(response => {
+    try {
+        const response = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dto)
+        });
+
         if (response.ok) {
             closeModal();
             loadUsers();
         } else {
-            alert('Lưu thất bại!');
+            alert(await extractErrorMessage(response, 'Lưu thất bại!'));
         }
-    })
-    .catch(error => console.error('Error saving user:', error));
+    } catch (error) {
+        console.error('Error saving user:', error);
+    }
 }
 
-function deleteUser(id) {
+async function deleteUser(id) {
     if (!confirm('Bạn có chắc chắn muốn xóa người dùng này?')) return;
 
-    fetch(`${apiUrl}/${id}`, {
-        method: 'DELETE'
-    })
-    .then(response => {
+    try {
+        const response = await fetch(`${apiUrl}/${encodeURIComponent(id)}`, { method: 'DELETE' });
         if (response.ok) {
             loadUsers();
         } else {
-            alert('Xóa thất bại!');
+            alert(await extractErrorMessage(response, 'Xóa thất bại!'));
         }
-    })
-    .catch(error => console.error('Error deleting user:', error));
+    } catch (error) {
+        console.error('Error deleting user:', error);
+    }
 }

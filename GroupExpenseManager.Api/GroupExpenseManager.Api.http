@@ -1,6 +1,13 @@
 @GroupExpenseManager.Api_HostAddress = http://localhost:5249
 
-GET {{GroupExpenseManager.Api_HostAddress}}/weatherforecast/
+### Get all users
+GET {{GroupExpenseManager.Api_HostAddress}}/api/users
 Accept: application/json
 
-###
+### Get all groups
+GET {{GroupExpenseManager.Api_HostAddress}}/api/groups
+Accept: application/json
+
+### Get expenses by groupId
+GET {{GroupExpenseManager.Api_HostAddress}}/api/expenses?groupId=00000000-0000-0000-0000-000000000000
+Accept: application/json

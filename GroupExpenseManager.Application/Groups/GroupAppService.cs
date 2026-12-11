@@ -19,15 +19,21 @@ namespace GroupExpenseManager.Application.Groups
 
         public async Task<Guid> CreateGroupAsync(CreateGroupDto dto)
         {
+            var code = dto.Code?.Trim() ?? string.Empty;
+            var name = dto.Name?.Trim() ?? string.Empty;
+            var description = dto.Description?.Trim() ?? string.Empty;
+
+            await ValidateGroupAsync(code, name, dto.Amount, dto.ContributorId, excludeId: null);
+
             var entity = new Group
             {
-                Code = dto.Code,
-                Name = dto.Name,
-                Description = dto.Description,
+                Code = code,
+                Name = name,
+                Description = description,
                 Amount = dto.Amount,
                 ContributorId = dto.ContributorId,
                 IsDelete = 0,
-                TextSearch = $"{dto.Code} {dto.Name} {dto.Description}".ToLower()
+                TextSearch = BuildTextSearch(code, name, description)
             };
 
             _context.Groups.Add(entity);
@@ -39,15 +45,17 @@ namespace GroupExpenseManager.Application.Groups
         public async Task<List<GroupDto>> GetAllGroupsAsync(string? search)
         {
             var query = _context.Groups
+                .AsNoTracking()
                 .Where(x => x.IsDelete == 0);
 
-            if (!string.IsNullOrEmpty(search))
+            if (!string.IsNullOrWhiteSpace(search))
             {
-                string searchLower = search.ToLower();
+                string searchLower = search.Trim().ToLower();
                 query = query.Where(x => x.TextSearch.Contains(searchLower));
             }
 
             return await query
+                .OrderByDescending(x => x.CreatedAt)
                 .Select(x => new GroupDto
                 {
                     Id = x.Id,
@@ -55,7 +63,10 @@ namespace GroupExpenseManager.Application.Groups
                     Name = x.Name,
                     Description = x.Description,
                     Amount = x.Amount,
-                    ContributorName = x.Contributor != null ? x.Contributor.Name : "N/A"
+                    ContributorId = x.ContributorId,
+                    ContributorName = x.Contributor != null && x.Contributor.IsDelete == 0
+                        ? x.Contributor.Name
+                        : "N/A"
                 })
                 .ToListAsync();
         }
@@ -67,13 +78,21 @@ namespace GroupExpenseManager.Application.Groups
 
             if (entity == null)
             {
-                throw new Exception($"Group with id {id} not found.");
+                throw new KeyNotFoundException($"Không tìm thấy nhóm với id {id}.");
             }
 
-            entity.Name = dto.Name;
-            entity.Description = dto.Description;
+            var code = string.IsNullOrWhiteSpace(dto.Code) ? entity.Code : dto.Code.Trim();
+            var name = dto.Name?.Trim() ?? string.Empty;
+            var description = dto.Description?.Trim() ?? string.Empty;
+
+            await ValidateGroupAsync(code, name, dto.Amount, dto.ContributorId, excludeId: id);
+
+            entity.Code = code;
+            entity.Name = name;
+            entity.Description = description;
             entity.Amount = dto.Amount;
-            entity.TextSearch = $"{entity.Code} {dto.Name} {dto.Description}".ToLower();
+            entity.ContributorId = dto.ContributorId;
+            entity.TextSearch = BuildTextSearch(code, name, description);
 
             await _context.SaveChangesAsync(default);
         }
@@ -85,13 +104,56 @@ namespace GroupExpenseManager.Application.Groups
 
             if (entity == null)
             {
-                throw new Exception($"Group with id {id} not found.");
+                throw new KeyNotFoundException($"Không tìm thấy nhóm với id {id}.");
             }
 
-            // Soft delete
             entity.IsDelete = 1;
-
             await _context.SaveChangesAsync(default);
+        }
+
+        private async Task ValidateGroupAsync(string code, string name, decimal amount, Guid? contributorId, Guid? excludeId)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                throw new ArgumentException("Mã nhóm không được để trống.");
+            }
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new ArgumentException("Tên nhóm không được để trống.");
+            }
+
+            if (amount < 0)
+            {
+                throw new ArgumentException("Số tiền quỹ không được âm.");
+            }
+
+            var codeLower = code.ToLower();
+            var duplicateCode = await _context.Groups
+                .AsNoTracking()
+                .AnyAsync(x => x.IsDelete == 0 && x.Code.ToLower() == codeLower && (!excludeId.HasValue || x.Id != excludeId.Value));
+
+            if (duplicateCode)
+            {
+                throw new ArgumentException($"Mã nhóm '{code}' đã tồn tại.");
+            }
+
+            if (contributorId.HasValue)
+            {
+                var contributorExists = await _context.Users
+                    .AsNoTracking()
+                    .AnyAsync(x => x.Id == contributorId.Value && x.IsDelete == 0);
+
+                if (!contributorExists)
+                {
+                    throw new ArgumentException("Người đóng góp không tồn tại hoặc đã bị xóa.");
+                }
+            }
+        }
+
+        private static string BuildTextSearch(string code, string name, string description)
+        {
+            return $"{code} {name} {description}".Trim().ToLower();
         }
     }
 }

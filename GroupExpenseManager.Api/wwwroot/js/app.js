@@ -1,14 +1,9 @@
 // app.js
 
-// State
-let currentGroupId = ""; // Should be set when a group is selected
+let currentGroupId = "";
 const apiUrl = "/api/expenses";
-let currentItems = []; // Store items for the current expense session
+let currentItems = [];
 
-// Default to showing all expenses (date empty)
-// document.getElementById('expenseDate').valueAsDate = new Date();
-
-// Load data on start
 document.addEventListener('DOMContentLoaded', () => {
     loadGroups();
     loadUsersForSelect();
@@ -17,17 +12,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function loadGroups() {
     fetch('/api/groups')
-        .then(response => response.json())
+        .then(response => {
+            if (!response.ok) throw new Error('Failed to load groups');
+            return response.json();
+        })
         .then(data => {
             renderGroups(data);
             if (data.length > 0) {
                 currentGroupId = data[0].id;
                 loadExpenses();
             } else {
+                currentGroupId = "";
                 document.getElementById('expenseTableBody').innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Vui lòng tạo nhóm trước.</td></tr>`;
             }
         })
-        .catch(error => console.error('Error fetching groups:', error));
+        .catch(error => {
+            console.error('Error fetching groups:', error);
+            document.getElementById('groupList').innerHTML = `<li class="category-item">Lỗi tải nhóm</li>`;
+        });
 }
 
 function renderGroups(groups) {
@@ -38,8 +40,8 @@ function renderGroups(groups) {
     }
 
     groupList.innerHTML = groups.map((g, index) => `
-        <li class="category-item ${index === 0 ? 'active' : ''}" onclick="selectGroup(this, '${g.id}')">
-            <i class="fa-solid fa-users"></i> ${g.name}
+        <li class="category-item ${index === 0 ? 'active' : ''}" onclick="selectGroup(this, '${escapeHtml(g.id)}')">
+            <i class="fa-solid fa-users"></i> ${escapeHtml(g.name)}
         </li>
     `).join('');
 }
@@ -51,7 +53,7 @@ function loadUsersForSelect() {
         .then(response => response.json())
         .then(data => {
             select.innerHTML = '<option value="">Chọn người trả</option>' +
-                data.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+                data.map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('');
         })
         .catch(error => console.error('Error fetching users for select:', error));
 }
@@ -69,8 +71,8 @@ function loadUsersForCheckboxes() {
 
             container.innerHTML = data.map(u => `
                 <label class="checkbox-item">
-                    <input type="checkbox" name="itemParticipants" value="${u.id}">
-                    <span>${u.name}</span>
+                    <input type="checkbox" name="itemParticipants" value="${escapeHtml(u.id)}">
+                    <span>${escapeHtml(u.name)}</span>
                 </label>
             `).join('');
         })
@@ -85,9 +87,9 @@ function loadExpenses() {
 
     tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Đang tải dữ liệu...</td></tr>`;
 
-    let url = `${apiUrl}?groupId=${currentGroupId}`;
+    let url = `${apiUrl}?groupId=${encodeURIComponent(currentGroupId)}`;
     if (date) {
-        url += `&date=${date}`;
+        url += `&date=${encodeURIComponent(date)}`;
     }
 
     fetch(url)
@@ -108,27 +110,24 @@ function renderExpenses(expenses) {
     const tableBody = document.getElementById('expenseTableBody');
 
     if (!expenses || expenses.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Không có chi tiêu nào trong ngày này.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Không có chi tiêu nào.</td></tr>`;
         return;
     }
 
-    // Sắp xếp theo ngày mới nhất
     expenses.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     tableBody.innerHTML = expenses.map(exp => {
-        // Tạo chuỗi hiển thị chi tiết chia tiền
         const splitsHtml = exp.splits && exp.splits.length > 0
-            ? `<div style="display: flex; flex-wrap: wrap; gap: 6px;">` + 
+            ? `<div style="display: flex; flex-wrap: wrap; gap: 6px;">` +
               exp.splits.map(s => `
                 <span class="chip" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #e2e8f0; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 12px; font-size: 0.8rem;">
-                    <span style="font-weight: 500; color: #94a3b8;">${s.userName}:</span>
+                    <span style="font-weight: 500; color: #94a3b8;">${escapeHtml(s.userName)}:</span>
                     <span style="color: #38bdf8; font-weight: 600;">${formatMoney(s.owedAmount)}</span>
                 </span>
               `).join('') +
               `</div>`
             : '<span style="color: var(--text-muted);">Chưa chia</span>';
 
-        // Sử dụng toLocaleString để hiển thị cả ngày và giờ
         const dateTimeStr = new Date(exp.date).toLocaleString('vi-VN', {
             year: 'numeric',
             month: '2-digit',
@@ -137,7 +136,7 @@ function renderExpenses(expenses) {
             minute: '2-digit'
         });
 
-        let titleHtml = `<div style="font-weight: 600; color: #f8fafc;">${exp.title}</div>`;
+        let titleHtml = `<div style="font-weight: 600; color: #f8fafc;">${escapeHtml(exp.title)}</div>`;
         try {
             const items = JSON.parse(exp.title);
             if (Array.isArray(items)) {
@@ -145,37 +144,40 @@ function renderExpenses(expenses) {
                     <div style="background: rgba(0,0,0,0.1); padding: 8px; border-radius: 6px;">
                         <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px;">Danh sách đồ:</div>
                         <ul style="margin: 0; padding-left: 15px; font-size: 0.85rem; color: #f8fafc;">
-                            ${items.map(item => `<li>${item.name} (${formatMoney(item.price)})</li>`).join('')}
+                            ${items.map(item => `<li>${escapeHtml(item.name)} (${formatMoney(item.price)})</li>`).join('')}
                         </ul>
                     </div>
                 `;
             }
-        } catch (e) {
-            // Not JSON, use as is
+        } catch {
+            // Not JSON, use plain text
         }
+
+        const statusBadge = exp.isSettled
+            ? `<span class="status-badge status-badge--settled">Đã quyết toán</span>`
+            : `<span class="status-badge status-badge--pending">Chưa quyết toán</span>`;
 
         return `
             <tr>
-                <td style="padding: 16px;">
+                <td>
                     ${titleHtml}
                     <div style="font-size: 0.75rem; color: #64748b; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
-                        <i class="fa-regular fa-clock"></i> ${dateTimeStr}
+                        <i class="fa-regular fa-clock"></i> ${escapeHtml(dateTimeStr)}
                     </div>
+                    ${statusBadge}
                 </td>
-                <td style="padding: 16px;">
+                <td>
                     <span class="chip" style="background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.2); color: #818cf8; font-weight: 500; padding: 4px 10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">
-                        <i class="fa-solid fa-user" style="font-size: 0.7rem;"></i>${exp.paidByName || 'N/A'}
+                        <i class="fa-solid fa-user" style="font-size: 0.7rem;"></i>${escapeHtml(exp.paidByName || 'N/A')}
                     </span>
                 </td>
-                <td style="padding: 16px;">
+                <td>
                     <span style="font-weight: 700; color: #10b981; font-size: 1.1rem;">${formatMoney(exp.amount)}</span>
                 </td>
-                <td style="padding: 16px;">${splitsHtml}</td>
-                <td style="padding: 16px;">
-                    <button class="btn" style="padding: 6px 10px; font-size: 0.8rem; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px; transition: all 0.2s;" 
-                            onmouseover="this.style.background='rgba(239, 68, 68, 0.2)'" 
-                            onmouseout="this.style.background='rgba(239, 68, 68, 0.1)'"
-                            onclick="deleteExpense('${exp.id}')">
+                <td>${splitsHtml}</td>
+                <td>
+                    <button class="btn" style="padding: 6px 10px; font-size: 0.8rem; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px;"
+                            onclick="deleteExpense('${escapeHtml(exp.id)}')">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </td>
@@ -184,26 +186,28 @@ function renderExpenses(expenses) {
     }).join('');
 }
 
-function deleteExpense(id) {
+async function deleteExpense(id) {
     if (!confirm('Bạn có chắc chắn muốn xóa khoản chi này?')) return;
 
-    fetch(`${apiUrl}/${id}`, {
-        method: 'DELETE'
-    })
-        .then(response => {
-            if (response.ok) {
-                loadExpenses();
-            } else {
-                alert('Xóa thất bại!');
-            }
-        })
-        .catch(error => console.error('Error deleting expense:', error));
+    try {
+        const response = await fetch(`${apiUrl}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (response.ok) {
+            loadExpenses();
+        } else {
+            alert(await extractErrorMessage(response, 'Xóa thất bại!'));
+        }
+    } catch (error) {
+        console.error('Error deleting expense:', error);
+    }
 }
 
 function openModal() {
     document.getElementById('expenseModal').style.display = 'flex';
-    // Reset form
     document.getElementById('paidBy').value = '';
+    const filterDate = document.getElementById('expenseDate').value;
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('modalExpenseDate').value = filterDate || today;
+
     currentItems = [];
     renderItems();
     hideAddItemForm();
@@ -213,8 +217,8 @@ function closeModal() {
     document.getElementById('expenseModal').style.display = 'none';
 }
 
-function saveExpense() {
-    const date = document.getElementById('expenseDate').value;
+async function saveExpense() {
+    const date = document.getElementById('modalExpenseDate').value;
     const paidById = document.getElementById('paidBy').value;
 
     if (!paidById || currentItems.length === 0) {
@@ -227,22 +231,18 @@ function saveExpense() {
         return;
     }
 
-    // Lấy giờ hiện tại để lưu cùng ngày
     const now = new Date();
     let selectedDate;
-    
     if (date) {
-        selectedDate = new Date(date);
-        selectedDate.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
+        const [year, month, day] = date.split('-').map(Number);
+        selectedDate = new Date(year, month - 1, day, now.getHours(), now.getMinutes(), now.getSeconds());
     } else {
-        selectedDate = new Date(); // Fallback to now if no date selected
+        selectedDate = now;
     }
 
-    // Lấy chuỗi thời gian theo giờ địa phương (không có chữ Z ở cuối)
     const tzoffset = selectedDate.getTimezoneOffset() * 60000;
     const localDateStr = (new Date(selectedDate - tzoffset)).toISOString().slice(0, -1);
 
-    // Tính toán tổng tiền và chia tiền
     let totalAmount = 0;
     const userSplits = {};
 
@@ -250,16 +250,13 @@ function saveExpense() {
         totalAmount += item.price;
         const share = item.price / item.participantIds.length;
         item.participantIds.forEach(userId => {
-            if (!userSplits[userId]) {
-                userSplits[userId] = 0;
-            }
-            userSplits[userId] += share;
+            userSplits[userId] = (userSplits[userId] || 0) + share;
         });
     });
 
     const splitsList = Object.keys(userSplits).map(userId => ({
         userId: userId,
-        owedAmount: userSplits[userId]
+        owedAmount: Math.round(userSplits[userId] * 100) / 100
     }));
 
     const dto = {
@@ -271,32 +268,29 @@ function saveExpense() {
         splits: splitsList
     };
 
-    fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(dto)
-    })
-    .then(response => {
+    try {
+        const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dto)
+        });
+
         if (response.ok) {
             closeModal();
             loadExpenses();
         } else {
-            alert('Lưu thất bại!');
+            alert(await extractErrorMessage(response, 'Lưu thất bại!'));
         }
-    })
-    .catch(error => console.error('Error saving expense:', error));
+    } catch (error) {
+        console.error('Error saving expense:', error);
+    }
 }
 
-// New functions for item management
 function showAddItemForm() {
     document.getElementById('addItemForm').style.display = 'block';
-    // Reset item inputs
     document.getElementById('itemName').value = '';
     document.getElementById('itemPrice').value = '';
-    const checkboxes = document.querySelectorAll('input[name="itemParticipants"]');
-    checkboxes.forEach(cb => cb.checked = false);
+    document.querySelectorAll('input[name="itemParticipants"]').forEach(cb => cb.checked = false);
 }
 
 function hideAddItemForm() {
@@ -304,22 +298,17 @@ function hideAddItemForm() {
 }
 
 function addItem() {
-    const name = document.getElementById('itemName').value;
+    const name = document.getElementById('itemName').value.trim();
     const price = parseFloat(document.getElementById('itemPrice').value);
     const checkboxes = document.querySelectorAll('input[name="itemParticipants"]:checked');
     const participantIds = Array.from(checkboxes).map(cb => cb.value);
 
-    if (!name || !price || participantIds.length === 0) {
-        alert('Vui lòng nhập đầy đủ tên đồ, giá và chọn ít nhất 1 người tham gia!');
+    if (!name || isNaN(price) || price <= 0 || participantIds.length === 0) {
+        alert('Vui lòng nhập đầy đủ tên đồ, giá (> 0) và chọn ít nhất 1 người tham gia!');
         return;
     }
 
-    currentItems.push({
-        name: name,
-        price: price,
-        participantIds: participantIds
-    });
-
+    currentItems.push({ name, price, participantIds });
     renderItems();
     hideAddItemForm();
 }
@@ -340,7 +329,7 @@ function renderItems() {
         return `
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; padding: 5px; background: rgba(255,255,255,0.02); border-radius: 4px;">
                 <div>
-                    <div style="font-weight: 600;">${item.name}</div>
+                    <div style="font-weight: 600;">${escapeHtml(item.name)}</div>
                     <div style="font-size: 0.8rem; color: var(--text-muted);">Số người: ${item.participantIds.length}</div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -362,8 +351,7 @@ function removeItem(index) {
 }
 
 function selectAllItemParticipants() {
-    const checkboxes = document.querySelectorAll('input[name="itemParticipants"]');
-    checkboxes.forEach(cb => cb.checked = true);
+    document.querySelectorAll('input[name="itemParticipants"]').forEach(cb => cb.checked = true);
 }
 
 function selectGroup(element, groupId) {
@@ -371,13 +359,4 @@ function selectGroup(element, groupId) {
     element.classList.add('active');
     currentGroupId = groupId;
     loadExpenses();
-}
-
-function formatMoney(amount) {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
-}
-
-function selectAllParticipants() {
-    const checkboxes = document.querySelectorAll('input[name="participants"]');
-    checkboxes.forEach(cb => cb.checked = true);
 }

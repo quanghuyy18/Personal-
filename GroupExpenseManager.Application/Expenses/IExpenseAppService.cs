@@ -8,6 +8,7 @@ namespace GroupExpenseManager.Application.Expenses
     {
         Task<Guid> CreateExpenseAsync(CreateExpenseDto dto);
         Task<List<ExpenseDto>> GetExpensesAsync(Guid groupId, DateTime? date = null);
+        Task UpdateExpenseAsync(Guid id, UpdateExpenseDto dto);
         Task DeleteExpenseAsync(Guid id);
         Task<List<SettlementDto>> GetSettlementsAsync(Guid groupId);
         Task SettleAllExpensesAsync(Guid groupId);
@@ -20,7 +21,19 @@ namespace GroupExpenseManager.Application.Expenses
         public DateTime Date { get; set; }
         public Guid GroupId { get; set; }
         public Guid PaidById { get; set; }
-        
+        public string? ImagePath { get; set; }
+
+        public List<CreateExpenseSplitDto> Splits { get; set; } = new List<CreateExpenseSplitDto>();
+    }
+
+    public class UpdateExpenseDto
+    {
+        public string Title { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public DateTime Date { get; set; }
+        public Guid PaidById { get; set; }
+        public string? ImagePath { get; set; }
+
         public List<CreateExpenseSplitDto> Splits { get; set; } = new List<CreateExpenseSplitDto>();
     }
 
@@ -36,12 +49,16 @@ namespace GroupExpenseManager.Application.Expenses
         public string Title { get; set; } = string.Empty;
         public decimal Amount { get; set; }
         public DateTime Date { get; set; }
+        public bool IsSettled { get; set; }
+        public string? ImagePath { get; set; }
+        public Guid PaidById { get; set; }
         public string PaidByName { get; set; } = string.Empty;
         public List<ExpenseSplitDto> Splits { get; set; } = new List<ExpenseSplitDto>();
     }
 
     public class ExpenseSplitDto
     {
+        public Guid UserId { get; set; }
         public string UserName { get; set; } = string.Empty;
         public decimal OwedAmount { get; set; }
     }

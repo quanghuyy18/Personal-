@@ -1,6 +1,7 @@
 // groups.js
 
 const apiUrl = "/api/groups";
+let groupsById = {};
 
 document.addEventListener('DOMContentLoaded', () => {
     loadGroups();
@@ -18,7 +19,10 @@ function loadGroups() {
     }
 
     fetch(url)
-        .then(response => response.json())
+        .then(response => {
+            if (!response.ok) throw new Error('Failed to load groups');
+            return response.json();
+        })
         .then(data => {
             renderGroups(data);
         })
@@ -30,24 +34,28 @@ function loadGroups() {
 
 function renderGroups(groups) {
     const tableBody = document.getElementById('groupTableBody');
-    
+    groupsById = {};
+
     if (!groups || groups.length === 0) {
         tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Chưa có nhóm nào.</td></tr>`;
         return;
     }
 
+    groups.forEach(g => { groupsById[g.id] = g; });
+
     tableBody.innerHTML = groups.map(group => `
         <tr>
-            <td>${group.code}</td>
-            <td>${group.name}</td>
+            <td>${escapeHtml(group.code)}</td>
+            <td>${escapeHtml(group.name)}</td>
             <td><span class="amount">${formatMoney(group.amount)}</span></td>
-            <td><span class="chip">${group.contributorName || 'N/A'}</span></td>
+            <td><span class="chip">${escapeHtml(group.contributorName || 'N/A')}</span></td>
             <td>
-                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #fb923c;" 
-                    onclick="openEditModal('${group.id}', '${group.code}', '${group.name}', '${group.description}', ${group.amount}, '${group.contributorId}')">
+                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #fb923c;"
+                    onclick="openEditModal('${escapeHtml(group.id)}')">
                     <i class="fa-solid fa-pen"></i>
                 </button>
-                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #ef4444;" onclick="deleteGroup('${group.id}')">
+                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #ef4444;"
+                    onclick="deleteGroup('${escapeHtml(group.id)}')">
                     <i class="fa-solid fa-trash"></i>
                 </button>
             </td>
@@ -57,12 +65,12 @@ function renderGroups(groups) {
 
 function loadUsersForSelect() {
     const select = document.getElementById('contributorId');
-    
+
     fetch('/api/users')
         .then(response => response.json())
         .then(data => {
-            select.innerHTML = '<option value="">Chọn người đóng góp</option>' + 
-                data.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+            select.innerHTML = '<option value="">Chọn người đóng góp</option>' +
+                data.map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('');
         })
         .catch(error => console.error('Error fetching users:', error));
 }
@@ -78,14 +86,17 @@ function openModal() {
     document.getElementById('groupModal').style.display = 'flex';
 }
 
-function openEditModal(id, code, name, description, amount, contributorId) {
+function openEditModal(id) {
+    const group = groupsById[id];
+    if (!group) return;
+
     document.getElementById('modalTitle').innerText = "Chỉnh Sửa Nhóm";
-    document.getElementById('groupId').value = id;
-    document.getElementById('groupCode').value = code;
-    document.getElementById('groupName').value = name;
-    document.getElementById('groupDescription').value = description;
-    document.getElementById('groupAmount').value = amount;
-    document.getElementById('contributorId').value = contributorId || "";
+    document.getElementById('groupId').value = group.id;
+    document.getElementById('groupCode').value = group.code || "";
+    document.getElementById('groupName').value = group.name || "";
+    document.getElementById('groupDescription').value = group.description || "";
+    document.getElementById('groupAmount').value = group.amount ?? 0;
+    document.getElementById('contributorId').value = group.contributorId || "";
     document.getElementById('groupModal').style.display = 'flex';
 }
 
@@ -93,16 +104,16 @@ function closeModal() {
     document.getElementById('groupModal').style.display = 'none';
 }
 
-function saveGroup() {
+async function saveGroup() {
     const id = document.getElementById('groupId').value;
-    const code = document.getElementById('groupCode').value;
-    const name = document.getElementById('groupName').value;
-    const description = document.getElementById('groupDescription').value;
+    const code = document.getElementById('groupCode').value.trim();
+    const name = document.getElementById('groupName').value.trim();
+    const description = document.getElementById('groupDescription').value.trim();
     const amount = parseFloat(document.getElementById('groupAmount').value);
     const contributorId = document.getElementById('contributorId').value;
 
-    if (!code || !name || isNaN(amount)) {
-        alert('Vui lòng nhập đầy đủ thông tin!');
+    if (!code || !name || isNaN(amount) || amount < 0) {
+        alert('Vui lòng nhập đầy đủ mã nhóm, tên nhóm và số tiền quỹ hợp lệ (>= 0)!');
         return;
     }
 
@@ -115,42 +126,37 @@ function saveGroup() {
     };
 
     const method = id ? 'PUT' : 'POST';
-    const url = id ? `${apiUrl}/${id}` : apiUrl;
+    const url = id ? `${apiUrl}/${encodeURIComponent(id)}` : apiUrl;
 
-    fetch(url, {
-        method: method,
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(dto)
-    })
-    .then(response => {
+    try {
+        const response = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dto)
+        });
+
         if (response.ok) {
             closeModal();
             loadGroups();
         } else {
-            alert('Lưu thất bại!');
+            alert(await extractErrorMessage(response, 'Lưu thất bại!'));
         }
-    })
-    .catch(error => console.error('Error saving group:', error));
+    } catch (error) {
+        console.error('Error saving group:', error);
+    }
 }
 
-function deleteGroup(id) {
+async function deleteGroup(id) {
     if (!confirm('Bạn có chắc chắn muốn xóa nhóm này?')) return;
 
-    fetch(`${apiUrl}/${id}`, {
-        method: 'DELETE'
-    })
-    .then(response => {
+    try {
+        const response = await fetch(`${apiUrl}/${encodeURIComponent(id)}`, { method: 'DELETE' });
         if (response.ok) {
             loadGroups();
         } else {
-            alert('Xóa thất bại!');
+            alert(await extractErrorMessage(response, 'Xóa thất bại!'));
         }
-    })
-    .catch(error => console.error('Error deleting group:', error));
-}
-
-function formatMoney(amount) {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+    } catch (error) {
+        console.error('Error deleting group:', error);
+    }
 }

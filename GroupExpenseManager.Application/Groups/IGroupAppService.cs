@@ -1,4 +1,3 @@
-using GroupExpenseManager.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -24,9 +23,11 @@ namespace GroupExpenseManager.Application.Groups
 
     public class UpdateGroupDto
     {
+        public string Code { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public decimal Amount { get; set; }
+        public Guid? ContributorId { get; set; }
     }
 
     public class GroupDto
@@ -36,6 +37,7 @@ namespace GroupExpenseManager.Application.Groups
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public decimal Amount { get; set; }
+        public Guid? ContributorId { get; set; }
         public string ContributorName { get; set; } = string.Empty;
     }
 }

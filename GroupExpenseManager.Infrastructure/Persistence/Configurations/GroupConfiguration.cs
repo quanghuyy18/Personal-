@@ -8,8 +8,17 @@ namespace GroupExpenseManager.Infrastructure.Persistence.Configurations
     {
         public void Configure(EntityTypeBuilder<Group> builder)
         {
+            builder.Property(x => x.Code)
+                .IsRequired();
+
+            builder.Property(x => x.Name)
+                .IsRequired();
+
             builder.Property(x => x.Amount)
                 .HasColumnType("decimal(18,2)");
+
+            builder.Property(x => x.IsDelete)
+                .HasDefaultValue(0);
 
             // Configure one-to-many relationship for Contributor
             builder.HasOne(x => x.Contributor)

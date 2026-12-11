@@ -19,10 +19,16 @@ namespace GroupExpenseManager.Application.Users
 
         public async Task<Guid> CreateUserAsync(CreateUserDto dto)
         {
+            var name = dto.Name?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new ArgumentException("Tên người dùng không được để trống.");
+            }
+
             var entity = new User
             {
-                Name = dto.Name,
-                PhoneNumber = dto.PhoneNumber,
+                Name = name,
+                PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim(),
                 IsDelete = 0
             };
 
@@ -37,6 +43,7 @@ namespace GroupExpenseManager.Application.Users
             return await _context.Users
                 .AsNoTracking()
                 .Where(x => x.IsDelete == 0)
+                .OrderBy(x => x.Name)
                 .Select(x => new UserDto
                 {
                     Id = x.Id,
@@ -53,11 +60,17 @@ namespace GroupExpenseManager.Application.Users
 
             if (entity == null)
             {
-                throw new Exception($"User with id {id} not found.");
+                throw new KeyNotFoundException($"Không tìm thấy người dùng với id {id}.");
             }
 
-            entity.Name = dto.Name;
-            entity.PhoneNumber = dto.PhoneNumber;
+            var name = dto.Name?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new ArgumentException("Tên người dùng không được để trống.");
+            }
+
+            entity.Name = name;
+            entity.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();
 
             await _context.SaveChangesAsync(default);
         }
@@ -69,12 +82,10 @@ namespace GroupExpenseManager.Application.Users
 
             if (entity == null)
             {
-                throw new Exception($"User with id {id} not found.");
+                throw new KeyNotFoundException($"Không tìm thấy người dùng với id {id}.");
             }
 
-            // Soft delete
             entity.IsDelete = 1;
-
             await _context.SaveChangesAsync(default);
         }
     }

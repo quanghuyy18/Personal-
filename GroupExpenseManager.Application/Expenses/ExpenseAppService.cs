@@ -19,18 +19,16 @@ namespace GroupExpenseManager.Application.Expenses
 
         public async Task<Guid> CreateExpenseAsync(CreateExpenseDto dto)
         {
-            if (dto.Splits == null || dto.Splits.Count == 0)
-            {
-                throw new Exception("Phải có ít nhất một người tham gia để chia tiền.");
-            }
+            await ValidateExpenseAsync(dto.Title, dto.Amount, dto.GroupId, dto.PaidById, dto.Splits);
 
             var entity = new Expense
             {
-                Title = dto.Title,
+                Title = dto.Title.Trim(),
                 Amount = dto.Amount,
-                Date = dto.Date,
+                Date = dto.Date == default ? DateTime.Now : dto.Date,
                 GroupId = dto.GroupId,
                 PaidById = dto.PaidById,
+                ImagePath = string.IsNullOrWhiteSpace(dto.ImagePath) ? null : dto.ImagePath.Trim(),
                 Splits = dto.Splits.Select(s => new ExpenseSplit
                 {
                     UserId = s.UserId,
@@ -48,33 +46,72 @@ namespace GroupExpenseManager.Application.Expenses
         {
             var query = _context.Expenses
                 .AsNoTracking()
-                .Include(x => x.PaidBy)
-                .Include(x => x.Splits)
-                    .ThenInclude(s => s.User)
-                .Where(x => x.GroupId == groupId);
+                .Where(x => x.GroupId == groupId && x.Group.IsDelete == 0);
 
             if (date.HasValue)
             {
-                query = query.Where(x => x.Date.Date == date.Value.Date);
+                var start = date.Value.Date;
+                var end = start.AddDays(1);
+                query = query.Where(x => x.Date >= start && x.Date < end);
             }
 
             return await query
+                .OrderByDescending(x => x.Date)
                 .Select(x => new ExpenseDto
                 {
                     Id = x.Id,
                     Title = x.Title,
                     Amount = x.Amount,
                     Date = x.Date,
-                    PaidByName = x.PaidBy != null ? x.PaidBy.Name : "N/A",
+                    IsSettled = x.IsSettled,
+                    ImagePath = x.ImagePath,
+                    PaidById = x.PaidById,
+                    PaidByName = x.PaidBy != null && x.PaidBy.IsDelete == 0 ? x.PaidBy.Name : "N/A",
                     Splits = x.Splits
-                        .Where(s => s.User != null && s.User.IsDelete == 0) // Chỉ lấy người chưa xóa
+                        .Where(s => s.User != null && s.User.IsDelete == 0)
                         .Select(s => new ExpenseSplitDto
                         {
+                            UserId = s.UserId,
                             UserName = s.User != null ? s.User.Name : "N/A",
                             OwedAmount = s.OwedAmount
                         }).ToList()
                 })
                 .ToListAsync();
+        }
+
+        public async Task UpdateExpenseAsync(Guid id, UpdateExpenseDto dto)
+        {
+            var entity = await _context.Expenses
+                .Include(x => x.Splits)
+                .FirstOrDefaultAsync(x => x.Id == id);
+
+            if (entity == null)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy khoản chi với id {id}.");
+            }
+
+            if (entity.IsSettled)
+            {
+                throw new ArgumentException("Không thể chỉnh sửa khoản chi đã được quyết toán.");
+            }
+
+            await ValidateExpenseAsync(dto.Title, dto.Amount, entity.GroupId, dto.PaidById, dto.Splits);
+
+            entity.Title = dto.Title.Trim();
+            entity.Amount = dto.Amount;
+            entity.Date = dto.Date == default ? entity.Date : dto.Date;
+            entity.PaidById = dto.PaidById;
+            entity.ImagePath = string.IsNullOrWhiteSpace(dto.ImagePath) ? null : dto.ImagePath.Trim();
+
+            _context.ExpenseSplits.RemoveRange(entity.Splits);
+            entity.Splits = dto.Splits.Select(s => new ExpenseSplit
+            {
+                ExpenseId = entity.Id,
+                UserId = s.UserId,
+                OwedAmount = s.OwedAmount
+            }).ToList();
+
+            await _context.SaveChangesAsync(default);
         }
 
         public async Task DeleteExpenseAsync(Guid id)
@@ -84,7 +121,7 @@ namespace GroupExpenseManager.Application.Expenses
 
             if (entity == null)
             {
-                throw new Exception($"Expense with id {id} not found.");
+                throw new KeyNotFoundException($"Không tìm thấy khoản chi với id {id}.");
             }
 
             _context.Expenses.Remove(entity);
@@ -93,7 +130,15 @@ namespace GroupExpenseManager.Application.Expenses
 
         public async Task<List<SettlementDto>> GetSettlementsAsync(Guid groupId)
         {
-            // 1. Lấy danh sách ID của các User CHƯA BỊ XÓA
+            var groupExists = await _context.Groups
+                .AsNoTracking()
+                .AnyAsync(x => x.Id == groupId && x.IsDelete == 0);
+
+            if (!groupExists)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy nhóm với id {groupId}.");
+            }
+
             var activeUsers = await _context.Users
                 .AsNoTracking()
                 .Where(x => x.IsDelete == 0)
@@ -101,14 +146,12 @@ namespace GroupExpenseManager.Application.Expenses
 
             var activeUserIds = activeUsers.Keys.ToHashSet();
 
-            // 2. Lấy tất cả chi tiêu trong nhóm
             var expenses = await _context.Expenses
                 .AsNoTracking()
                 .Include(x => x.Splits)
                 .Where(x => x.GroupId == groupId && !x.IsSettled)
                 .ToListAsync();
 
-            // 3. Tính toán nợ trực tiếp giữa các cặp (Pairwise Debts)
             var debts = new Dictionary<Guid, Dictionary<Guid, decimal>>();
 
             foreach (var exp in expenses)
@@ -119,24 +162,18 @@ namespace GroupExpenseManager.Application.Expenses
                 foreach (var split in exp.Splits)
                 {
                     Guid debtorId = split.UserId;
-                    if (!activeUserIds.Contains(debtorId)) continue;
-                    if (debtorId == payerId) continue; // Không tự nợ chính mình
+                    if (!activeUserIds.Contains(debtorId) || debtorId == payerId) continue;
 
-                    if (!debts.ContainsKey(debtorId))
+                    if (!debts.TryGetValue(debtorId, out var debtorMap))
                     {
-                        debts[debtorId] = new Dictionary<Guid, decimal>();
+                        debtorMap = new Dictionary<Guid, decimal>();
+                        debts[debtorId] = debtorMap;
                     }
 
-                    if (!debts[debtorId].ContainsKey(payerId))
-                    {
-                        debts[debtorId][payerId] = 0;
-                    }
-
-                    debts[debtorId][payerId] += split.OwedAmount;
+                    debtorMap[payerId] = debtorMap.GetValueOrDefault(payerId) + split.OwedAmount;
                 }
             }
 
-            // 4. Cấn trừ nợ giữa các cặp (A nợ B vs B nợ A)
             var settlements = new List<SettlementDto>();
             var processedPairs = new HashSet<(Guid, Guid)>();
 
@@ -150,35 +187,32 @@ namespace GroupExpenseManager.Application.Expenses
                     }
 
                     decimal aOwesB = debts[debtorId][creditorId];
-                    decimal bOwesA = 0;
-
-                    if (debts.ContainsKey(creditorId) && debts[creditorId].ContainsKey(debtorId))
-                    {
-                        bOwesA = debts[creditorId][debtorId];
-                    }
+                    decimal bOwesA = debts.TryGetValue(creditorId, out var reverseMap)
+                        ? reverseMap.GetValueOrDefault(debtorId)
+                        : 0m;
 
                     if (aOwesB > bOwesA)
                     {
-                        decimal netDebt = aOwesB - bOwesA;
+                        decimal netDebt = Math.Round(aOwesB - bOwesA, 2);
                         if (netDebt > 0.01m)
                         {
                             settlements.Add(new SettlementDto
                             {
-                                FromUserName = activeUsers.ContainsKey(debtorId) ? activeUsers[debtorId] : "N/A",
-                                ToUserName = activeUsers.ContainsKey(creditorId) ? activeUsers[creditorId] : "N/A",
+                                FromUserName = activeUsers.GetValueOrDefault(debtorId, "N/A"),
+                                ToUserName = activeUsers.GetValueOrDefault(creditorId, "N/A"),
                                 Amount = netDebt
                             });
                         }
                     }
                     else if (bOwesA > aOwesB)
                     {
-                        decimal netDebt = bOwesA - aOwesB;
+                        decimal netDebt = Math.Round(bOwesA - aOwesB, 2);
                         if (netDebt > 0.01m)
                         {
                             settlements.Add(new SettlementDto
                             {
-                                FromUserName = activeUsers.ContainsKey(creditorId) ? activeUsers[creditorId] : "N/A",
-                                ToUserName = activeUsers.ContainsKey(debtorId) ? activeUsers[debtorId] : "N/A",
+                                FromUserName = activeUsers.GetValueOrDefault(creditorId, "N/A"),
+                                ToUserName = activeUsers.GetValueOrDefault(debtorId, "N/A"),
                                 Amount = netDebt
                             });
                         }
@@ -193,6 +227,15 @@ namespace GroupExpenseManager.Application.Expenses
 
         public async Task SettleAllExpensesAsync(Guid groupId)
         {
+            var groupExists = await _context.Groups
+                .AsNoTracking()
+                .AnyAsync(x => x.Id == groupId && x.IsDelete == 0);
+
+            if (!groupExists)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy nhóm với id {groupId}.");
+            }
+
             var expenses = await _context.Expenses
                 .Where(x => x.GroupId == groupId && !x.IsSettled)
                 .ToListAsync();
@@ -203,6 +246,53 @@ namespace GroupExpenseManager.Application.Expenses
             }
 
             await _context.SaveChangesAsync(default);
+        }
+
+        private async Task ValidateExpenseAsync(
+            string title,
+            decimal amount,
+            Guid groupId,
+            Guid paidById,
+            List<CreateExpenseSplitDto>? splits)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                throw new ArgumentException("Tiêu đề khoản chi không được để trống.");
+            }
+
+            if (amount <= 0)
+            {
+                throw new ArgumentException("Số tiền phải lớn hơn 0.");
+            }
+
+            if (splits == null || splits.Count == 0)
+            {
+                throw new ArgumentException("Phải có ít nhất một người tham gia để chia tiền.");
+            }
+
+            if (splits.Any(s => s.OwedAmount < 0))
+            {
+                throw new ArgumentException("Số tiền chia không được âm.");
+            }
+
+            var groupExists = await _context.Groups
+                .AsNoTracking()
+                .AnyAsync(x => x.Id == groupId && x.IsDelete == 0);
+
+            if (!groupExists)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy nhóm với id {groupId}.");
+            }
+
+            var requiredUserIds = splits.Select(s => s.UserId).Append(paidById).Distinct().ToList();
+            var validUserCount = await _context.Users
+                .AsNoTracking()
+                .CountAsync(x => requiredUserIds.Contains(x.Id) && x.IsDelete == 0);
+
+            if (validUserCount != requiredUserIds.Count)
+            {
+                throw new ArgumentException("Người trả hoặc thành viên chia tiền không tồn tại hoặc đã bị xóa.");
+            }
         }
     }
 }

@@ -45,6 +45,13 @@ namespace GroupExpenseManager.Api.Controllers
             return Ok();
         }
 
+        [HttpPut("{id}")]
+        public async Task<ActionResult> Update(Guid id, UpdateExpenseDto dto)
+        {
+            await _expenseAppService.UpdateExpenseAsync(id, dto);
+            return NoContent();
+        }
+
         [HttpDelete("{id}")]
         public async Task<ActionResult> Delete(Guid id)
         {

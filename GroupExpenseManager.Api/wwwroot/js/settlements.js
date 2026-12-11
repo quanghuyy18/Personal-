@@ -6,13 +6,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function loadGroupsForSelect() {
     const select = document.getElementById('groupSelect');
-    
+
     fetch('/api/groups')
-        .then(response => response.json())
+        .then(response => {
+            if (!response.ok) throw new Error('Failed to load groups');
+            return response.json();
+        })
         .then(data => {
-            select.innerHTML = '<option value="">Chọn Nhóm</option>' + 
-                data.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
-            
+            select.innerHTML = '<option value="">Chọn Nhóm</option>' +
+                data.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+
             if (data.length > 0) {
                 select.value = data[0].id;
                 loadSettlements();
@@ -24,7 +27,7 @@ function loadGroupsForSelect() {
 function loadSettlements() {
     const groupId = document.getElementById('groupSelect').value;
     const listContainer = document.getElementById('settlementList');
-    
+
     if (!groupId) {
         listContainer.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px;">Vui lòng chọn nhóm để xem quyết toán.</div>`;
         return;
@@ -32,8 +35,11 @@ function loadSettlements() {
 
     listContainer.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px;">Đang tính toán...</div>`;
 
-    fetch(`/api/expenses/settlements?groupId=${groupId}`)
-        .then(response => response.json())
+    fetch(`/api/expenses/settlements?groupId=${encodeURIComponent(groupId)}`)
+        .then(response => {
+            if (!response.ok) throw new Error('Failed to load settlements');
+            return response.json();
+        })
         .then(data => {
             renderSettlements(data);
         })
@@ -45,7 +51,7 @@ function loadSettlements() {
 
 function renderSettlements(settlements) {
     const listContainer = document.getElementById('settlementList');
-    
+
     if (!settlements || settlements.length === 0) {
         listContainer.innerHTML = `
             <div style="text-align: center; color: #10b981; padding: 30px;">
@@ -59,20 +65,16 @@ function renderSettlements(settlements) {
     listContainer.innerHTML = settlements.map(s => `
         <div class="settlement-item">
             <div class="user-names">
-                <span class="debtor">${s.fromUserName}</span>
+                <span class="debtor">${escapeHtml(s.fromUserName)}</span>
                 <i class="fa-solid fa-arrow-right" style="color: var(--text-muted);"></i>
-                <span class="creditor">${s.toUserName}</span>
+                <span class="creditor">${escapeHtml(s.toUserName)}</span>
             </div>
             <div class="amount">${formatMoney(s.amount)}</div>
         </div>
     `).join('');
 }
 
-function formatMoney(amount) {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
-}
-
-function settleAll() {
+async function settleAll() {
     const groupId = document.getElementById('groupSelect').value;
     if (!groupId) {
         alert("Vui lòng chọn nhóm trước.");
@@ -83,16 +85,17 @@ function settleAll() {
         return;
     }
 
-    fetch(`/api/expenses/settle?groupId=${groupId}`, {
-        method: 'POST'
-    })
-    .then(response => {
+    try {
+        const response = await fetch(`/api/expenses/settle?groupId=${encodeURIComponent(groupId)}`, {
+            method: 'POST'
+        });
         if (response.ok) {
             alert("Thanh toán thành công! Các chi tiêu đã được lưu trữ.");
             loadSettlements();
         } else {
-            alert("Có lỗi xảy ra khi thanh toán.");
+            alert(await extractErrorMessage(response, "Có lỗi xảy ra khi thanh toán."));
         }
-    })
-    .catch(error => console.error('Error settling expenses:', error));
+    } catch (error) {
+        console.error('Error settling expenses:', error);
+    }
 }

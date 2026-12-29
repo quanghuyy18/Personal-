@@ -50,14 +50,14 @@ function renderGroups(groups) {
             <td><span class="amount">${formatMoney(group.amount)}</span></td>
             <td><span class="chip">${escapeHtml(group.contributorName || 'N/A')}</span></td>
             <td>
-                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #fb923c;"
-                    onclick="openEditModal('${escapeHtml(group.id)}')">
-                    <i class="fa-solid fa-pen"></i>
-                </button>
-                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #ef4444;"
-                    onclick="deleteGroup('${escapeHtml(group.id)}')">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-icon btn-icon-edit" onclick="openEditModal('${escapeHtml(group.id)}')" title="Chỉnh sửa">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button class="btn btn-icon btn-icon-delete" onclick="deleteGroup('${escapeHtml(group.id)}')" title="Xóa">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
             </td>
         </tr>
     `).join('');

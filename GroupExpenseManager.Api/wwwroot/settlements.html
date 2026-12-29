@@ -7,19 +7,16 @@
     <title>Thành Tiền (Quyết Toán) - Group Expense Manager</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/planner.css">
+    <script src="/js/planner-navigation.js" defer></script>
 </head>
 
 <body>
     <div class="container">
         <header>
+            <nav class="planner-nav" aria-label="&#272;i&#7873;u h&#432;&#7899;ng ch&#237;nh"></nav>
             <div>
                 <h1>Quyết Toán (Thành Tiền)</h1>
-                <div class="nav-links">
-                    <a href="/" class="nav-link">Chi Tiêu</a>
-                    <a href="/settlements.html" class="nav-link active">Thành Tiền</a>
-                    <a href="/groups.html" class="nav-link">Quỹ Nhóm</a>
-                    <a href="/users.html" class="nav-link">Người Dùng</a>
-                </div>
             </div>
             <div>
                 <select id="groupSelect" onchange="loadSettlements()">

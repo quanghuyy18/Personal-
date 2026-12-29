@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thu nhập - Quản Lý Tài Chính Cá Nhân</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/planner.css">
+    <script src="/js/planner-navigation.js" defer></script>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <nav class="planner-nav" aria-label="&#272;i&#7873;u h&#432;&#7899;ng ch&#237;nh"></nav>
+            <button class="btn" onclick="openModal()">
+                <i class="fa-solid fa-plus"></i> Thêm Thu Nhập
+            </button>
+        </header>
+
+        <div class="main-content">
+            <div class="section-header">
+                <h2 class="section-title">Danh Sách Thu Nhập</h2>
+                <div class="filter-group">
+                    <input type="month" id="incomeMonth" style="width: auto;" onchange="renderIncomes()">
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nguồn thu nhập</th>
+                            <th>Số tiền</th>
+                            <th style="width: 100px;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="incomeTableBody">
+                        <tr>
+                            <td colspan="3" class="empty-state">Chưa có khoản thu nhập nào.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="incomeModal">
+        <div class="modal-content">
+            <h2 class="modal-title">Thêm Thu Nhập Mới</h2>
+            <div class="form-group">
+                <label for="incomeDate">Ngày nhận</label>
+                <input type="date" id="incomeDate">
+            </div>
+            <div class="form-group">
+                <label for="incomeTitle">Nguồn thu nhập</label>
+                <input type="text" id="incomeTitle" placeholder="Ví dụ: Lương tháng, Thưởng, Freelance...">
+            </div>
+            <div class="form-group">
+                <label for="incomeAmount">Số tiền (VNĐ)</label>
+                <input type="number" id="incomeAmount" placeholder="0" min="1" step="1000">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Hủy</button>
+                <button class="btn" onclick="saveIncome()">Lưu</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script src="/js/income.js"></script>
+</body>
+
+</html>

@@ -41,14 +41,14 @@ function renderUsers(users) {
             <td>${escapeHtml(user.name)}</td>
             <td>${escapeHtml(user.phoneNumber || '')}</td>
             <td>
-                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #fb923c;"
-                    onclick="openEditModal('${escapeHtml(user.id)}')">
-                    <i class="fa-solid fa-pen"></i>
-                </button>
-                <button class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #ef4444;"
-                    onclick="deleteUser('${escapeHtml(user.id)}')">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-icon btn-icon-edit" onclick="openEditModal('${escapeHtml(user.id)}')" title="Chỉnh sửa">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button class="btn btn-icon btn-icon-delete" onclick="deleteUser('${escapeHtml(user.id)}')" title="Xóa">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
             </td>
         </tr>
     `).join('');

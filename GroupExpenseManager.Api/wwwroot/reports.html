@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Báo cáo theo tháng - Quản Lý Tài Chính Cá Nhân</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/planner.css">
+    <script src="/js/planner-navigation.js" defer></script>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <nav class="planner-nav" aria-label="&#272;i&#7873;u h&#432;&#7899;ng ch&#237;nh"></nav>
+            <a href="/" class="btn">
+                <i class="fa-solid fa-plus"></i> Thêm Chi Tiêu
+            </a>
+        </header>
+
+        <div class="summary-grid">
+            <div class="summary-card">
+                <div class="summary-label">Tổng chi tiêu tháng</div>
+                <div class="summary-value amount-expense" id="monthlyExpenseTotal">0 ₫</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">Tổng thu nhập tháng</div>
+                <div class="summary-value amount" id="monthlyIncomeTotal">0 ₫</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">Số khoản chi</div>
+                <div class="summary-value" id="monthlyExpenseCount">0</div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="section-header">
+                <h2 class="section-title">Chi Tiết Theo Tháng</h2>
+                <input type="month" id="reportMonth" style="width: auto;" onchange="loadMonthlyReport()">
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ngày</th>
+                            <th>Khoản chi</th>
+                            <th>Số tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTableBody">
+                        <tr>
+                            <td colspan="3" class="empty-state">Đang tải dữ liệu...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script src="/js/reports.js"></script>
+</body>
+
+</html>

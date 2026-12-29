@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Trang chủ</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/planner.css">
+    <script src="/js/planner-navigation.js" defer></script>
+    <script src="/js/planner-dashboard.js" defer></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <nav class="planner-nav" aria-label="Điều hướng chính"></nav>
+        </header>
+        <main class="main-content planner-page">
+            <div id="planner-overview">
+                <div class="dashboard-heading">
+                    <h1>Trang chủ</h1>
+                    <button type="button" class="btn" id="dashboard-edit"
+                        aria-expanded="false" aria-controls="dashboard-editor">Chỉnh sửa Trang chủ</button>
+                </div>
+                <form id="dashboard-editor" hidden>
+                    <h2>Chọn nội dung hiển thị</h2>
+                    <div class="dashboard-options"></div>
+                    <div class="dashboard-actions">
+                        <button type="submit" class="btn">Lưu bố cục</button>
+                        <button type="button" class="btn btn-secondary" id="dashboard-cancel">Hủy</button>
+                        <button type="button" class="btn btn-secondary" id="dashboard-reset">Khôi phục mặc định</button>
+                    </div>
+                </form>
+                <p id="dashboard-status" role="status"></p>
+                <div class="planner-grid" aria-label="Nhóm chức năng"></div>
+            </div>
+            <div id="planner-placeholder" hidden>
+                <p class="planner-category"></p>
+                <h1></h1>
+                <p class="planner-placeholder-message">Trang giữ chỗ.</p>
+                <a href="/planner.html">Về Trang chủ</a>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -4,32 +4,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quản Lý Quỹ Nhóm - Group Expense Manager</title>
+    <title>Kho quỹ - Quản Lý Tài Chính Cá Nhân</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/planner.css">
+    <script src="/js/planner-navigation.js" defer></script>
 </head>
 
 <body>
     <div class="container">
         <header>
-            <div>
-                <h1>Quản Lý Quỹ Nhóm</h1>
-                <div class="nav-links">
-                    <a href="/" class="nav-link">Chi Tiêu</a>
-                    <a href="/settlements.html" class="nav-link">Thành Tiền</a>
-                    <a href="/groups.html" class="nav-link active">Quỹ Nhóm</a>
-                    <a href="/users.html" class="nav-link">Người Dùng</a>
-                </div>
-            </div>
+            <nav class="planner-nav" aria-label="&#272;i&#7873;u h&#432;&#7899;ng ch&#237;nh"></nav>
             <button class="btn" onclick="openModal()">
-                <i class="fa-solid fa-plus"></i> Thêm Nhóm
+                <i class="fa-solid fa-plus"></i> Thêm Kho Quỹ
             </button>
         </header>
 
         <div class="main-content">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h2 style="margin: 0; font-size: 1.3rem;">Danh Sách Quỹ Nhóm</h2>
-                <input type="text" id="searchInput" placeholder="Tìm kiếm nhóm..." style="width: auto;" oninput="loadGroups()">
+            <div class="section-header">
+                <h2 class="section-title">Danh Sách Kho Quỹ</h2>
+                <input type="text" id="searchInput" placeholder="Tìm kiếm kho quỹ..." style="width: 240px;" oninput="loadGroups()">
             </div>
 
             <div class="table-container">
@@ -37,15 +31,15 @@
                     <thead>
                         <tr>
                             <th>Mã</th>
-                            <th>Tên</th>
+                            <th>Tên kho quỹ</th>
                             <th>Số tiền quỹ</th>
-                            <th>Người đóng góp</th>
-                            <th>Thao tác</th>
+                            <th>Người quản lý</th>
+                            <th style="width: 120px;">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody id="groupTableBody">
                         <tr>
-                            <td colspan="5" style="text-align: center; color: var(--text-muted);">Đang tải dữ liệu...</td>
+                            <td colspan="5" class="empty-state">Đang tải dữ liệu...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -55,32 +49,32 @@
 
     <div class="modal" id="groupModal">
         <div class="modal-content">
-            <h2 id="modalTitle" style="margin-top: 0;">Thêm Nhóm Mới</h2>
+            <h2 class="modal-title" id="modalTitle">Thêm Kho Quỹ Mới</h2>
             <input type="hidden" id="groupId">
             <div class="form-group">
-                <label>Mã Nhóm</label>
-                <input type="text" id="groupCode" placeholder="Ví dụ: NHOM_01">
+                <label for="groupCode">Mã Kho Quỹ</label>
+                <input type="text" id="groupCode" placeholder="Ví dụ: QUY_01">
             </div>
             <div class="form-group">
-                <label>Tên Nhóm</label>
-                <input type="text" id="groupName" placeholder="Ví dụ: Gia Đình">
+                <label for="groupName">Tên Kho Quỹ</label>
+                <input type="text" id="groupName" placeholder="Ví dụ: Quỹ tiết kiệm">
             </div>
             <div class="form-group">
-                <label>Mô tả</label>
+                <label for="groupDescription">Mô tả</label>
                 <input type="text" id="groupDescription" placeholder="Mô tả ngắn gọn">
             </div>
             <div class="form-group">
-                <label>Số tiền quỹ</label>
+                <label for="groupAmount">Số tiền quỹ</label>
                 <input type="number" id="groupAmount" placeholder="0" min="0">
             </div>
             <div class="form-group">
-                <label>Người đóng góp</label>
+                <label for="contributorId">Người quản lý</label>
                 <select id="contributorId">
-                    <option value="">Chọn người đóng góp</option>
+                    <option value="">Chọn người quản lý</option>
                 </select>
             </div>
-            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
-                <button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text);" onclick="closeModal()">Hủy</button>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Hủy</button>
                 <button class="btn" onclick="saveGroup()">Lưu</button>
             </div>
         </div>
